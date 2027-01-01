@@ -1,5 +1,9 @@
 # Azur Mod Manager
 
+<p align="center">
+  <img src="docs/screenshots/icon.png" width="96" alt="Azur Mod Manager 图标">
+</p>
+
 《蓝色星原：旅谣》(Azur Promilia) 的 Mod 管理器 —— 社区分支版（v0.1.8）。
 
 在上游 **AzurModManager**（作者 ziHeng27-3）的基础上，重做了模组库界面：**按角色组织的头像库 + 角色皮肤多开**。
@@ -20,6 +24,20 @@
   「返回角色库」按钮放在主区域「Mod 库」标题右侧；保留暖色 / 赛博双主题。
 - 保留上游能力：拖拽导入（文件夹 / `zip` / `rar` / `7z`）、自动识别 Mod 根目录与类型、一键注入启动、
   运行中热重载、按 `config.ui.json` 生成设置面板、三档冲突检测、国服 / 台服 / 日服自动识别。
+
+## 界面预览
+
+**角色库（主界面）** —— 24 名角色头像墙 + 通用组件，点角色进入 TA 的 Mod 页：
+
+![角色库主界面](docs/screenshots/gallery.png)
+
+**角色页与皮肤** —— 大头像 + 皮肤条，Mod 卡片拖进不同皮肤即可同时多开：
+
+![角色页与皮肤](docs/screenshots/character-skins.png)
+
+**侧栏悬停自动展开 / 收起** —— 默认 58px 图标栏，鼠标移上去浮出展开：
+
+![侧栏悬停展开](docs/screenshots/sidebar-hover.png)
 
 ---
 
