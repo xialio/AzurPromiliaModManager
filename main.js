@@ -337,21 +337,29 @@ ipcMain.handle('mods:detail', async (_e, { mod }) => {
 });
 
 ipcMain.handle('mods:toggle', async (_e, { mod, enabled }) => {
-  // 同一角色同时只启用一个 Mod：启用某个 Mod 时，先把同角色（真实角色，不含
-  // 未分类 / 通用组件）里其它已启用的 Mod 关掉。点开一个，另一个自动关。
+  // 同一角色、同一「皮肤」内同时只启用一个 Mod：启用某个 Mod 时，先把同角色、
+  // 同皮肤里其它已启用的 Mod 关掉。不同皮肤互不影响 → 拖到不同皮肤就能多开。
+  // 未分类 / 通用组件不受限。
   const disabled = [];
-  if (enabled && mod && mod.character && !['unknown', 'utility'].includes(mod.character)) {
+  const isRealChar = mod && mod.character && !['unknown', 'utility'].includes(mod.character);
+  let targetSkin = null;
+  if (enabled && isRealChar) {
     try {
+      const skinsLib = require('./lib/skins.js');
+      const cfg = skinsLib.getConfig();
+      targetSkin = skinsLib.skinOf(cfg, mod.character, mod.key);
       const all = await core.scanMods();
       const self = path.resolve(mod.path || '');
       for (const m of all) {
         if (!m.enabled) continue;
         if (m.character !== mod.character) continue;
         if (path.resolve(m.path || '') === self) continue;
+        // 不同皮肤各开各的；只有同一皮肤才互斥
+        if (skinsLib.skinOf(cfg, m.character, m.key) !== targetSkin) continue;
         await core.setModEnabled(null, m, false);
-        disabled.push({ id: m.id, name: m.name });
+        disabled.push({ id: m.id, name: m.name, skin: targetSkin });
       }
-    } catch { /* 关同角色旧 Mod 失败不拦着新 Mod 启用 */ }
+    } catch { /* 关同皮肤旧 Mod 失败不拦着新 Mod 启用 */ }
   }
 
   await core.setModEnabled(null, mod, enabled);
@@ -367,8 +375,15 @@ ipcMain.handle('mods:toggle', async (_e, { mod, enabled }) => {
     }
   } catch { /* 重载失败不影响开关本身 */ }
 
-  return { ok: true, reloaded, disabled };
+  return { ok: true, reloaded, disabled, skin: targetSkin || 'default' };
 });
+
+// 角色皮肤：每个角色可有多个皮肤，皮肤间可各开一个 Mod
+ipcMain.handle('skins:get', async () => require('./lib/skins.js').getConfig());
+ipcMain.handle('skins:add', async (_e, { charId, name }) => require('./lib/skins.js').addSkin(charId, name));
+ipcMain.handle('skins:rename', async (_e, { charId, skinId, name }) => require('./lib/skins.js').renameSkin(charId, skinId, name));
+ipcMain.handle('skins:remove', async (_e, { charId, skinId }) => require('./lib/skins.js').removeSkin(charId, skinId));
+ipcMain.handle('skins:assign', async (_e, { charId, modKey, skinId }) => require('./lib/skins.js').assignMod(charId, modKey, skinId));
 
 ipcMain.handle('mods:remove', async (_e, { mod }) => {
   const r = await dialog.showMessageBox(win, {

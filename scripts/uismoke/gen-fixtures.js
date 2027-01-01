@@ -21,6 +21,7 @@ const core = require('../../lib/core.js');
     api: m.api,
     compatible: m.compatible,
     character: m.character,
+    key: m.key,
     hotkeys: (m.hotkeys || []).slice(0, 6),
   }));
 

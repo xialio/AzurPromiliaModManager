@@ -15,6 +15,7 @@ const state = {
   characters: [],      // 角色表（lib/characters.js 的 list()，含 unknown / utility 两个伪分区）
   charAvatars: {},     // 角色 id → 真实头像相对路径（ui/assets/characters/<id>.png 等）
   activeChar: null,    // 当前选中的角色 id；null = 角色库首页
+  skinConfig: { skins: {}, assign: {} }, // 角色皮肤：{ skins: {charId:[{id,name}]}, assign: {modKey:{char,skin}} }
 };
 
 // ── 工具 ─────────────────────────────────────
@@ -71,6 +72,12 @@ document.querySelectorAll('.nav-item').forEach(btn => {
     $('view-' + btn.dataset.view).classList.add('active');
     // 进冲突页时刷新一次
     if (btn.dataset.view === 'conflicts') loadConflicts();
+    // 在角色页里点「Mod 库」= 返回角色库（角色页不再放小的返回按钮）
+    if (btn.dataset.view === 'mods') {
+      const mainEl = document.querySelector('.main');
+      if (mainEl) mainEl.scrollTop = 0;
+      if (state.activeChar) setActiveChar(null);
+    }
   });
 });
 
@@ -111,6 +118,7 @@ async function init() {
   // 无论有没有游戏目录，Mod 列表和设置都要能用
   await loadSettings();
   await loadCharacters();
+  await loadSkins();
   await loadMods();
 
   if (state.gameDir) {
@@ -366,6 +374,34 @@ async function loadCharacters() {
   } catch { state.activeChar = null; }
 }
 
+// ── 皮肤：每个角色可建多个皮肤，皮肤内单开、皮肤间可多开 ──
+
+const DEFAULT_SKIN = 'default';
+
+async function loadSkins() {
+  try {
+    const cfg = await api.skinsGet();
+    state.skinConfig = cfg && cfg.assign && cfg.skins ? cfg : { skins: {}, assign: {} };
+  } catch {
+    state.skinConfig = { skins: {}, assign: {} };
+  }
+}
+
+/** 这个角色的皮肤列表：[内置「默认皮肤」, ...自定义皮肤] */
+function charSkins(charId) {
+  const custom = ((state.skinConfig && state.skinConfig.skins) || {})[charId] || [];
+  return [{ id: DEFAULT_SKIN, name: '默认皮肤', builtin: true },
+    ...custom.filter(x => x && typeof x.id === 'string' && x.id !== DEFAULT_SKIN)];
+}
+
+/** 这个 Mod 现在归哪个皮肤（没分配 / 皮肤没了 → 默认皮肤） */
+function skinOfMod(m) {
+  const a = ((state.skinConfig && state.skinConfig.assign) || {})[m.key];
+  const charId = m.character || 'unknown';
+  if (!a || a.char !== charId) return DEFAULT_SKIN;
+  return charSkins(charId).some(x => x.id === a.skin) ? a.skin : DEFAULT_SKIN;
+}
+
 function modMatchesQuery(m, q) {
   if (!q) return true;
   const ch = charById(m.character || 'unknown');
@@ -511,11 +547,13 @@ function renderCharLibrary(lib, counts, enabledCounts) {
   });
 }
 
-// ── 角色页头（选中角色后：返回 + 大头像 + 统计） ──
+// ── 角色页头（大头像 + 名字 + 统计 + 皮肤条） ──
 
-function renderCharPage(page, ch, n, e) {
+function renderCharPage(page, ch, mods) {
   const a0 = (ch.accent && ch.accent[0]) || '#888888';
   const a1 = (ch.accent && ch.accent[1]) || '#555555';
+  const n = mods.length;
+  const e = mods.filter(m => m.enabled).length;
   const meta = [];
   if (ch.en) meta.push(`<span class="char-hero-en">${escapeHtml(ch.en)}</span>`);
   if (!ch.pseudo) {
@@ -523,23 +561,44 @@ function renderCharPage(page, ch, n, e) {
     if (ch.element) meta.push(`<span class="char-hero-tag elem">${escapeHtml(ch.element)}</span>`);
   }
   const note = n
-    ? `${n} 个 Mod · 已启用 ${e} 个${ch.pseudo ? '' : ' · 同一角色同时只启用一个，点开新的会自动关闭其它的'}`
+    ? `${n} 个 Mod · 已启用 ${e} 个${ch.pseudo ? '' : ' · 同一皮肤同时只启用一个 Mod，拖到不同皮肤即可多开'}`
     : (ch.pseudo ? '这里还没有 Mod' : '还没有收录 TA 的 Mod —— 把文件拖进窗口，会自动归到这里');
+
+  let skinBar = '';
+  if (!ch.pseudo && (n > 0 || charSkins(ch.id).length > 1)) {
+    const skins = charSkins(ch.id);
+    const by = new Map(skins.map(x => [x.id, []]));
+    for (const m of mods) {
+      const k = skinOfMod(m);
+      (by.get(k) || by.get(DEFAULT_SKIN)).push(m);
+    }
+    const chips = skins.map(x => {
+      const list = by.get(x.id) || [];
+      const on = list.filter(m => m.enabled).length;
+      return `<span class="skin-chip${on ? ' has-on' : ''}" data-skin="${escapeHtml(x.id)}" data-drop="skin" title="把 Mod 卡片拖到这里，放进「${escapeHtml(x.name)}」">
+        <span class="skin-chip-name"${x.builtin ? '' : ' data-rename="1" title="双击重命名"'}>${escapeHtml(x.name)}</span>
+        <span class="skin-chip-meta">${list.length} 个${on ? ` · 启用 ${on}` : ''}</span>
+        ${x.builtin ? '' : `<button class="skin-del" data-del-skin="${escapeHtml(x.id)}" title="删除这个皮肤（里面的 Mod 回到默认皮肤）">×</button>`}
+      </span>`;
+    }).join('');
+    skinBar = `<div class="skin-bar" id="skinBar">
+      <span class="skin-bar-label">皮肤</span>
+      <div class="skin-chips">${chips}
+        <button class="skin-add" data-add-skin data-drop="skin-new" title="新建一个皮肤；也可以把 Mod 卡片直接拖到这里">＋ 新皮肤</button>
+      </div>
+      <span class="skin-hint">把 Mod 卡片拖到皮肤上：同一皮肤只开一个 Mod，不同皮肤可以各开一个</span>
+    </div>`;
+  }
 
   page.style.setProperty('--ca0', a0);
   page.style.setProperty('--ca1', a1);
   page.innerHTML = `
     <div class="char-hero-ava" style="--ca0:${a0};--ca1:${a1}"><img src="${avatarSrc(ch)}" alt="" draggable="false"></div>
     <div class="char-hero-main">
-      <button class="char-back" data-back title="返回角色库">
-        <svg viewBox="0 0 24 24" fill="none"><path d="M14 6l-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        角色库
-      </button>
       <h2 class="char-hero-name">${escapeHtml(ch.name)}${meta.join('')}</h2>
       <p class="char-hero-note">${note}</p>
+      ${skinBar}
     </div>`;
-  const back = page.querySelector('[data-back]');
-  if (back) back.addEventListener('click', () => setActiveChar(null));
 }
 
 // ── Mod 卡片 ──
@@ -593,7 +652,8 @@ function renderModCard(m) {
         title="${escapeHtml(tip)}">${isErr ? '冲突' : '警告'}</span>`;
   }
 
-  return `<div class="mod-card ${m.enabled && !unsupported ? '' : 'disabled'}" data-idx="${idx}">
+  const canDrag = !!(state.activeChar && !charById(state.activeChar).pseudo);
+  return `<div class="mod-card ${m.enabled && !unsupported ? '' : 'disabled'}" data-idx="${idx}"${canDrag ? ' draggable="true"' : ''}>
       <div class="mod-thumb" ${thumb}>
         <span class="mod-type ${isLua ? 'lua' : ''}" title="${escapeHtml(typeTip)}">${typeLabel}</span>
         ${unsupported ? '<span class="mod-unsupported">不兼容</span>' : ''}
@@ -624,6 +684,145 @@ function renderModCard(m) {
 }
 
 // ── Mod 库主渲染：角色库 / 角色页 / 搜索结果 ──
+
+// ── 皮肤交互：新建 / 删除 / 重命名 + 卡片拖拽分配 ──
+
+function bindSkinBar(page, active) {
+  const bar = page.querySelector('#skinBar');
+  if (!bar) return;
+
+  bar.querySelectorAll('[data-add-skin]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      try {
+        const r = await api.skinsAdd({ charId: active.id });
+        if (r && r.config) state.skinConfig = r.config;
+        renderMods();
+        if (r && r.skin) toast(`已新建皮肤「${r.skin.name}」—— 把 Mod 卡片拖进去，就能多开一个`, 'ok');
+      } catch (err) { toast(err.message, 'err'); }
+    });
+  });
+
+  bar.querySelectorAll('[data-del-skin]').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const sid = btn.dataset.delSkin;
+      const sk = charSkins(active.id).find(x => x.id === sid);
+      try {
+        const r = await api.skinsRemove({ charId: active.id, skinId: sid });
+        if (r && r.config) state.skinConfig = r.config;
+        renderMods();
+        toast(`已删除皮肤「${sk ? sk.name : sid}」，里面的 Mod 回到默认皮肤`, 'ok');
+      } catch (err) { toast(err.message, 'err'); }
+    });
+  });
+
+  bar.querySelectorAll('.skin-chip-name[data-rename]').forEach(el => {
+    el.addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+      const chip = el.closest('.skin-chip');
+      const sid = chip && chip.dataset.skin;
+      const old = el.textContent;
+      const input = document.createElement('input');
+      input.className = 'skin-rename';
+      input.value = old;
+      input.maxLength = 16;
+      el.replaceWith(input);
+      input.focus();
+      input.select();
+      let done = false;
+      const commit = async (save) => {
+        if (done) return;
+        done = true;
+        const v = input.value.trim();
+        if (save && v && v !== old) {
+          try {
+            const r = await api.skinsRename({ charId: active.id, skinId: sid, name: v });
+            if (r && r.config) state.skinConfig = r.config;
+          } catch (err) { toast(err.message, 'err'); }
+        }
+        renderMods();
+      };
+      input.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') { ev.preventDefault(); commit(true); }
+        else if (ev.key === 'Escape') { ev.preventDefault(); commit(false); }
+      });
+      input.addEventListener('blur', () => commit(true));
+      input.addEventListener('click', (ev) => ev.stopPropagation());
+    });
+  });
+}
+
+function bindSkinDnD(grid, page, active) {
+  const DT_TYPE = 'text/x-amm-mod';
+  const targets = [...page.querySelectorAll('[data-drop]'), ...grid.querySelectorAll('[data-drop]')];
+
+  grid.querySelectorAll('.mod-card[draggable="true"]').forEach(card => {
+    card.addEventListener('dragstart', (e) => {
+      hideCharHover(true);
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData(DT_TYPE, card.dataset.idx);
+      e.dataTransfer.setData('text/plain', '');
+      card.classList.add('dragging');
+    });
+    card.addEventListener('dragend', () => {
+      card.classList.remove('dragging');
+      document.querySelectorAll('.dragover').forEach(el => el.classList.remove('dragover'));
+    });
+  });
+
+  const hasMod = (e) => !!(e.dataTransfer && Array.from(e.dataTransfer.types || []).includes(DT_TYPE));
+
+  targets.forEach(t => {
+    t.addEventListener('dragenter', (e) => {
+      if (!hasMod(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      t.classList.add('dragover');
+    });
+    t.addEventListener('dragover', (e) => {
+      if (!hasMod(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = 'move';
+      t.classList.add('dragover');
+    });
+    t.addEventListener('dragleave', (e) => {
+      if (!t.contains(e.relatedTarget)) t.classList.remove('dragover');
+    });
+    t.addEventListener('drop', async (e) => {
+      if (!hasMod(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      t.classList.remove('dragover');
+      const m = state.mods[+e.dataTransfer.getData(DT_TYPE)];
+      if (!m || !m.key) return;
+      try {
+        if (t.dataset.drop === 'skin-new') {
+          const r = await api.skinsAdd({ charId: active.id });
+          if (r && r.config) state.skinConfig = r.config;
+          if (r && r.skin) {
+            const r2 = await api.skinsAssign({ charId: active.id, modKey: m.key, skinId: r.skin.id });
+            if (r2 && r2.config) state.skinConfig = r2.config;
+            toast(`已把「${m.name}」放进新皮肤「${r.skin.name}」`, 'ok');
+          }
+          renderMods();
+          return;
+        }
+        const sid = t.dataset.skin;
+        if (skinOfMod(m) === sid) return;
+        const r = await api.skinsAssign({ charId: active.id, modKey: m.key, skinId: sid });
+        if (r && r.config) state.skinConfig = r.config;
+        renderMods();
+        const sk = charSkins(active.id).find(x => x.id === sid);
+        toast(sid === DEFAULT_SKIN
+          ? `已把「${m.name}」移回默认皮肤`
+          : `已把「${m.name}」放进「${sk ? sk.name : sid}」`, 'ok');
+      } catch (err) { toast(err.message, 'err'); }
+    });
+  });
+}
+
+// ── Mod 库主渲染：角色库 / 角色页（按皮肤分区） / 搜索结果 ──
 
 function renderMods() {
   const grid = $('modGrid');
@@ -657,6 +856,12 @@ function renderMods() {
   const enabledTotal = state.mods.filter(m => m.enabled).length;
   const galleryMode = !active && !q && total > 0;
 
+  // 侧栏「Mod 库」在角色页里变成返回入口：旁边亮出返回箭头
+  const backPill = $('modsReturn');
+  if (backPill) backPill.hidden = !state.activeChar;
+  const modsNav = document.querySelector('.nav-item[data-view="mods"]');
+  if (modsNav) modsNav.title = state.activeChar ? '返回角色库' : 'Mod 库';
+
   // 角色库（头像墙）
   lib.hidden = !galleryMode;
   if (galleryMode) {
@@ -666,10 +871,10 @@ function renderMods() {
     lib.innerHTML = '';
   }
 
-  // 角色页头
+  // 角色页头 + 皮肤条
   page.hidden = !active;
   if (active) {
-    renderCharPage(page, active, counts.get(active.id) || 0, enabledCounts.get(active.id) || 0);
+    renderCharPage(page, active, state.mods.filter(m => (m.character || 'unknown') === active.id));
   } else if (page.innerHTML) {
     page.innerHTML = '';
   }
@@ -719,8 +924,28 @@ function renderMods() {
     return;
   }
 
-  if (active || !q) {
-    // 角色页 / 普通列表：直接平铺卡片
+  const activeReal = !!(active && !active.pseudo);
+
+  if (activeReal) {
+    // 角色页：按皮肤分区（每个皮肤一个投放区，可把 Mod 卡片拖到别的皮肤）
+    let html = '';
+    for (const sk of charSkins(active.id)) {
+      const list = filtered.filter(m => skinOfMod(m) === sk.id);
+      if (q && !list.length) continue;
+      const cardsHtml = list.length
+        ? `<div class="mod-grid">${list.map(renderModCard).join('')}</div>`
+        : `<div class="mod-grid"><div class="skin-dropzone">把 Mod 卡片拖到这里 → 放进「${escapeHtml(sk.name)}」</div></div>`;
+      html += `<section class="skin-sec${list.length ? '' : ' empty'}" data-skin="${escapeHtml(sk.id)}" data-drop="skin">
+        <header class="skin-sec-head">
+          <span class="skin-sec-name">${escapeHtml(sk.name)}</span>
+          <span class="skin-sec-count">${list.length} 个 Mod</span>
+          <span class="skin-sec-hint">${list.length ? '同一皮肤只开一个 · 拖进别的皮肤可多开' : '拖 Mod 到这里'}</span>
+        </header>
+        ${cardsHtml}
+      </section>`;
+    }
+    grid.innerHTML = html;
+  } else if (active || !q) {
     grid.innerHTML = filtered.map(renderModCard).join('');
   } else {
     // 搜索：跨角色分组
@@ -751,20 +976,23 @@ function renderMods() {
     }).join('');
   }
 
+  // 绑定皮肤条（新建 / 删除 / 重命名）
+  if (activeReal) bindSkinBar(page, active);
+
   // 绑定事件
   grid.querySelectorAll('[data-toggle]').forEach(cb => {
     cb.addEventListener('change', async (e) => {
       const mod = state.mods[+cb.dataset.toggle];
       const enabled = e.target.checked;
       try {
-        // 后端会保证「同角色单开」：启用这个时自动关掉同角色的其它 Mod
+        // 后端会保证「同角色同皮肤单开」：启用这个时自动关掉本皮肤里其它 Mod
         const r = await api.toggleMod({ gameDir: state.gameDir, mod, enabled });
         mod.enabled = enabled;
         await loadMods();
         const others = (r && r.disabled) || [];
         let msg;
         if (enabled && others.length) {
-          msg = `已启用「${mod.name}」，同角色的 ${others.map(o => '「' + o.name + '」').join('、')} 已自动关闭`;
+          msg = `已启用「${mod.name}」，同皮肤的 ${others.map(o => '「' + o.name + '」').join('、')} 已自动关闭`;
         } else {
           msg = `${mod.name} 已${enabled ? '启用' : '禁用'}`;
         }
@@ -810,6 +1038,9 @@ function renderMods() {
       if (mod) openDetail(mod);
     });
   });
+
+  // 拖拽：Mod 卡片 → 皮肤（含「＋ 新皮肤」）
+  if (activeReal) bindSkinDnD(grid, page, active);
 }
 
 // ── 主页左栏：拖动伸缩 + 折叠（宽度 / 状态存 localStorage） ──
@@ -1411,6 +1642,9 @@ window.addEventListener('drop', async (e) => {
   e.preventDefault();
   dragDepth = 0;
   $('dropOverlay').classList.remove('on');
+
+  // 内部拖拽（把 Mod 卡片拖到皮肤上）不是导入文件，交给卡片/皮肤自己的 drop 处理
+  if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('text/x-amm-mod')) return;
 
   if (await isElevated()) {
     toast('当前是管理员模式，Windows 会拦截拖入。请用「导入 Mod」按钮', 'err');

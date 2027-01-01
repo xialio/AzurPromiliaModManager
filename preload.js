@@ -28,6 +28,12 @@ contextBridge.exposeInMainWorld('api', {
 
   // Mod 列表 / 详情
   charactersList: () => ipcRenderer.invoke('characters:list'),
+  // 角色皮肤（同角色可建多个皮肤，皮肤之间可各开一个 Mod）
+  skinsGet: () => ipcRenderer.invoke('skins:get'),
+  skinsAdd: (a) => ipcRenderer.invoke('skins:add', a),
+  skinsRename: (a) => ipcRenderer.invoke('skins:rename', a),
+  skinsRemove: (a) => ipcRenderer.invoke('skins:remove', a),
+  skinsAssign: (a) => ipcRenderer.invoke('skins:assign', a),
   scanMods: () => ipcRenderer.invoke('mods:scan'),
   modDetail: (a) => ipcRenderer.invoke('mods:detail', a),
       isElevated: () => ipcRenderer.invoke('app:isElevated'),

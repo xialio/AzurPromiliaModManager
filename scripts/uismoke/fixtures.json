@@ -254,6 +254,7 @@
       "api": "3dmigoto",
       "compatible": true,
       "character": "utility",
+      "key": "_azurapmittl",
       "hotkeys": []
     },
     {
@@ -266,6 +267,7 @@
       "api": "3dmigoto",
       "compatible": true,
       "character": "abby",
+      "key": "阿比 abby 果体",
       "hotkeys": []
     },
     {
@@ -278,6 +280,7 @@
       "api": "3dmigoto",
       "compatible": true,
       "character": "abby",
+      "key": "阿比-蝴蝶礼裙",
       "hotkeys": [
         ","
       ]
@@ -292,6 +295,7 @@
       "api": "3dmigoto",
       "compatible": true,
       "character": "ruby",
+      "key": "红宝石",
       "hotkeys": [
         "Alt+6",
         "Alt+5",
@@ -311,6 +315,7 @@
       "api": "3dmigoto",
       "compatible": true,
       "character": "gisebel",
+      "key": "姬瑟贝露-上下左右切换版",
       "hotkeys": []
     },
     {
@@ -323,6 +328,7 @@
       "api": "3dmigoto",
       "compatible": true,
       "character": "lanxiangzi",
+      "key": "兰香子-可调节外观与体型",
       "hotkeys": [
         ";",
         "↑",
@@ -342,6 +348,7 @@
       "api": "3dmigoto",
       "compatible": true,
       "character": "miti",
+      "key": "米蒂-miti 双切换rocket修复",
       "hotkeys": [
         "F4",
         "F5"
@@ -357,6 +364,7 @@
       "api": "3dmigoto",
       "compatible": true,
       "character": "thelala",
+      "key": "忒拉拉-差分切换",
       "hotkeys": []
     },
     {
@@ -369,6 +377,7 @@
       "api": "3dmigoto",
       "compatible": true,
       "character": "tushanxiaoyu",
+      "key": "涂山小玉-基础切换",
       "hotkeys": [
         "0",
         "-",
@@ -388,6 +397,7 @@
       "api": "3dmigoto",
       "compatible": true,
       "character": "ruby",
+      "key": "busty_ruby__17abc",
       "hotkeys": []
     },
     {
@@ -400,6 +410,7 @@
       "api": "3dmigoto",
       "compatible": true,
       "character": "chiyo",
+      "key": "chiyo-basebody-free-v1.1.1",
       "hotkeys": []
     },
     {
@@ -412,6 +423,7 @@
       "api": "3dmigoto",
       "compatible": true,
       "character": "luruka",
+      "key": "luruka-basebody-free-v10",
       "hotkeys": [
         "↑"
       ]
@@ -426,6 +438,7 @@
       "api": "3dmigoto",
       "compatible": true,
       "character": "maple",
+      "key": "maple-basebody-tail-v11",
       "hotkeys": [
         "8"
       ]
@@ -440,6 +453,7 @@
       "api": "3dmigoto",
       "compatible": true,
       "character": "morwyn",
+      "key": "morwyn-basebody-free-v12",
       "hotkeys": []
     },
     {
@@ -452,6 +466,7 @@
       "api": "3dmigoto",
       "compatible": true,
       "character": "shalle",
+      "key": "shalle-basebody-free-v13",
       "hotkeys": []
     },
     {
@@ -464,6 +479,7 @@
       "api": "3dmigoto",
       "compatible": true,
       "character": "starborn",
+      "key": "starborn-wardrobe-v11",
       "hotkeys": [
         "↓",
         "→",
@@ -482,6 +498,7 @@
       "api": "3dmigoto",
       "compatible": true,
       "character": "symphoria",
+      "key": "symphoria-nfsw-v37",
       "hotkeys": [
         "↓",
         "↑",
@@ -499,6 +516,7 @@
       "api": "3dmigoto",
       "compatible": true,
       "character": "tushanxiaoyu",
+      "key": "tushanxiaoyu-nfsw-v10",
       "hotkeys": []
     },
     {
@@ -511,6 +529,7 @@
       "api": "3dmigoto",
       "compatible": true,
       "character": "misha",
+      "key": "v11__",
       "hotkeys": []
     }
   ]
