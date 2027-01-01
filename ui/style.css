@@ -2374,12 +2374,12 @@ code {
 
 /* 折叠态：只剩图标 */
 .sidebar.collapsed { width: 58px; }
-.sidebar.collapsed .brand { padding: 18px 0 16px; justify-content: center; }
-.sidebar.collapsed .brand-text { display: none; }
-.sidebar.collapsed .nav { padding: 4px 8px; }
-.sidebar.collapsed .nav-item { justify-content: center; padding: 10px 0; }
-.sidebar.collapsed .nav-item > span:not(.nav-badge):not(.nav-return) { display: none; }
-.sidebar.collapsed .nav-badge {
+.sidebar.collapsed:not(:hover) .brand { padding: 18px 0 16px; justify-content: center; }
+.sidebar.collapsed:not(:hover) .brand-text { display: none; }
+.sidebar.collapsed:not(:hover) .nav { padding: 4px 8px; }
+.sidebar.collapsed:not(:hover) .nav-item { justify-content: center; padding: 10px 0; }
+.sidebar.collapsed:not(:hover) .nav-item > span:not(.nav-badge):not(.nav-return) { display: none; }
+.sidebar.collapsed:not(:hover) .nav-badge {
   position: absolute;
   top: 4px;
   right: 4px;
@@ -2389,19 +2389,19 @@ code {
   padding: 0 3px;
   font-size: 9px;
 }
-.sidebar.collapsed .sidebar-foot { padding: 10px 8px 12px; }
-.sidebar.collapsed .status-chip { justify-content: center; padding: 8px 0; }
-.sidebar.collapsed #statusText { display: none; }
-.sidebar.collapsed .side-collapse { justify-content: center; padding: 7px 0; }
-.sidebar.collapsed .side-collapse span { display: none; }
-.sidebar.collapsed .side-collapse svg { transform: rotate(180deg); }
+.sidebar.collapsed:not(:hover) .sidebar-foot { padding: 10px 8px 12px; }
+.sidebar.collapsed:not(:hover) .status-chip { justify-content: center; padding: 8px 0; }
+.sidebar.collapsed:not(:hover) #statusText { display: none; }
+.sidebar.collapsed:not(:hover) .side-collapse { justify-content: center; padding: 7px 0; }
+.sidebar.collapsed:not(:hover) .side-collapse span { display: none; }
+.sidebar.collapsed:not(:hover) .side-collapse svg { transform: rotate(180deg); }
 
 
 /* ═══════════════════════════════════════════════
    侧栏：无品牌区 + 「Mod 库」返回箭头
    ═══════════════════════════════════════════════ */
 
-.sidebar > .nav { padding-top: 14px; }
+.side-inner > .nav { padding-top: 14px; }
 
 .nav-return {
   display: inline-flex;
@@ -2426,8 +2426,8 @@ code {
   50% { transform: translateX(-3px); }
 }
 
-.sidebar.collapsed .nav { padding-top: 12px; }
-.sidebar.collapsed .nav-return {
+.sidebar.collapsed:not(:hover) .nav { padding-top: 12px; }
+.sidebar.collapsed:not(:hover) .nav-return {
   position: absolute;
   left: 2px;
   top: 3px;
@@ -2438,8 +2438,8 @@ code {
   justify-content: center;
   box-shadow: 0 0 0 1px var(--accent-line);
 }
-.sidebar.collapsed .nav-return em { display: none; }
-.sidebar.collapsed .nav-return svg { width: 12px; height: 12px; }
+.sidebar.collapsed:not(:hover) .nav-return em { display: none; }
+.sidebar.collapsed:not(:hover) .nav-return svg { width: 12px; height: 12px; }
 
 @media (prefers-reduced-motion: reduce) {
   .nav-return svg { animation: none; }
@@ -2585,3 +2585,92 @@ code {
 .mod-card[draggable="true"] { cursor: grab; }
 .mod-card[draggable="true"]:active { cursor: grabbing; }
 .mod-card.dragging { opacity: 0.4; transform: scale(0.98); }
+
+
+/* ═══════════════════════════════════════════════
+   侧栏悬停自动展开 / 收起（折叠态浮出，不挤主区域）
+   ═══════════════════════════════════════════════ */
+
+.sidebar {
+  display: block;
+  background: transparent;
+  border-right: none;
+  z-index: 40;
+  min-width: 58px;
+}
+.side-inner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  background: var(--bg-1);
+  border-right: 1px solid var(--line-soft);
+  transition: width 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.22s;
+}
+/* 折叠态：只占 58px 图标栏；鼠标移上去浮出成完整侧栏（盖在主区域上） */
+.sidebar.collapsed .side-inner {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 58px;
+  overflow: hidden;
+}
+.sidebar.collapsed:hover .side-inner {
+  width: var(--side-w, 194px);
+  overflow: visible;
+  box-shadow: 16px 0 38px -14px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--line-soft);
+}
+.shell.resizing .side-inner { transition: none; }
+
+/* 侧栏折叠时按钮文字/图标尺寸仍保持可点 */
+.sidebar.collapsed:not(:hover) .side-collapse {
+  justify-content: center;
+  padding: 7px 0;
+}
+
+/* ═══════════════════════════════════════════════
+   主区域「Mod 库」标题旁的返回角色库按钮
+   ═══════════════════════════════════════════════ */
+
+.view-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 5px;
+}
+.view-title-row h1 { margin-bottom: 0; }
+.view-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s, transform 0.15s;
+  animation: viewBackIn 0.22s ease-out;
+}
+.view-back[hidden] { display: none; }
+.view-back svg { width: 15px; height: 15px; animation: navReturnNudge 1.4s ease-in-out infinite; }
+.view-back:hover {
+  background: var(--accent);
+  color: var(--accent-fg);
+  box-shadow: 0 6px 16px -8px var(--accent);
+  transform: translateX(-1px);
+}
+@keyframes viewBackIn {
+  from { opacity: 0; transform: translateX(-6px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .view-back, .view-back svg { animation: none; }
+}

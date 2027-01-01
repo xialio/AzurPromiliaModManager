@@ -25,3 +25,5 @@
 `symphoria` 西芙莉雅 · `miti` 米蒂 · `kataru` 卡塔露 · `nono` 诺诺 · `maple` 枫糖 · `anais` 艾妮丝
 
 新增角色：在 `lib/characters.js` 的 `CHARACTERS` 里加一条（id / name / en / rarity / element / aliases / accent），再往这里放一张同名图片即可。
+
+伪分区也没有图片时走首字渐变；「通用组件」的图就是 `utility.png`（程序图标同款）。

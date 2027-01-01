@@ -856,11 +856,9 @@ function renderMods() {
   const enabledTotal = state.mods.filter(m => m.enabled).length;
   const galleryMode = !active && !q && total > 0;
 
-  // 侧栏「Mod 库」在角色页里变成返回入口：旁边亮出返回箭头
-  const backPill = $('modsReturn');
-  if (backPill) backPill.hidden = !state.activeChar;
-  const modsNav = document.querySelector('.nav-item[data-view="mods"]');
-  if (modsNav) modsNav.title = state.activeChar ? '返回角色库' : 'Mod 库';
+  // 主窗口「Mod 库」标题旁的「返回角色库」按钮：在角色页里才出现
+  const viewBack = $('viewBack');
+  if (viewBack) viewBack.hidden = !state.activeChar;
 
   // 角色库（头像墙）
   lib.hidden = !galleryMode;
@@ -1056,28 +1054,33 @@ function renderMods() {
   const MAX = 340;
   const DEFAULT = 194;
   let width = DEFAULT;
-  let collapsed = false;
+  // pinned=true：常驻展开；false（默认）：收成 58px 图标栏，鼠标移上去自动浮出展开、移开自动收回
+  let pinned = false;
   try {
     const w = parseInt(localStorage.getItem('amm-side-width') || '', 10);
     if (Number.isFinite(w) && w >= MIN && w <= MAX) width = w;
-    collapsed = localStorage.getItem('amm-side-collapsed') === '1';
+    pinned = localStorage.getItem('amm-side-pinned') === '1';
   } catch { /* ignore */ }
 
   const apply = () => {
     document.documentElement.style.setProperty('--side-w', width + 'px');
-    side.classList.toggle('collapsed', collapsed);
-    if (toggle) toggle.title = collapsed ? '展开侧栏' : '收起侧栏';
+    side.classList.toggle('collapsed', !pinned);
+    if (toggle) {
+      toggle.title = pinned ? '收成图标栏（鼠标移上去自动展开）' : '固定展开侧栏（不固定时：鼠标移上去自动展开，移开自动收起）';
+      const lbl = toggle.querySelector('span');
+      if (lbl) lbl.textContent = pinned ? '收起侧栏' : '固定展开';
+    }
   };
   const save = () => {
     try {
       localStorage.setItem('amm-side-width', String(width));
-      localStorage.setItem('amm-side-collapsed', collapsed ? '1' : '0');
+      localStorage.setItem('amm-side-pinned', pinned ? '1' : '0');
     } catch { /* ignore */ }
   };
   apply();
 
   if (toggle) {
-    toggle.addEventListener('click', () => { collapsed = !collapsed; apply(); save(); });
+    toggle.addEventListener('click', () => { pinned = !pinned; apply(); save(); });
   }
 
   let dragging = false;
@@ -1086,7 +1089,7 @@ function renderMods() {
   resizer.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     e.preventDefault();
-    if (collapsed) { collapsed = false; apply(); }
+    if (!pinned) { pinned = true; apply(); }
     dragging = true;
     startX = e.clientX;
     startW = width;
@@ -1107,7 +1110,7 @@ function renderMods() {
   };
   resizer.addEventListener('pointerup', endDrag);
   resizer.addEventListener('pointercancel', endDrag);
-  resizer.addEventListener('dblclick', () => { collapsed = !collapsed; apply(); save(); });
+  resizer.addEventListener('dblclick', () => { pinned = !pinned; apply(); save(); });
 })();
 
 // ── Mod 详情抽屉 ─────────────────────────────
@@ -1429,6 +1432,17 @@ $('modSearch').addEventListener('input', (e) => {
   state.filter = e.target.value;
   renderMods();
 });
+
+// 主窗口「Mod 库」标题旁的返回角色库
+(function bindViewBack() {
+  const btn = $('viewBack');
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    const mainEl = document.querySelector('.main');
+    if (mainEl) mainEl.scrollTop = 0;
+    setActiveChar(null);
+  });
+})();
 
 // ── 导入：按钮 + 拖拽 ─────────────────────────
 
