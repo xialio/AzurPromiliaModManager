@@ -420,84 +420,8 @@ function setActiveChar(id) {
     if (state.activeChar) localStorage.setItem('amm-char-filter', state.activeChar);
     else localStorage.removeItem('amm-char-filter');
   } catch { /* ignore */ }
-  hideCharHover(true);
   renderMods();
 }
-
-// ── 鼠标悬停：角色大头像浮层（弹入 + 光环旋转 + 呼吸浮动） ──
-
-let _hoverEl = null;
-let _hoverTimer = null;
-
-function ensureHoverEl() {
-  if (_hoverEl) return _hoverEl;
-  let el = document.getElementById('charHover');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'charHover';
-    el.className = 'char-hover';
-    el.style.display = 'none';
-    document.body.appendChild(el);
-  }
-  _hoverEl = el;
-  return el;
-}
-
-function showCharHover(card, ch, count, enabled) {
-  const el = ensureHoverEl();
-  clearTimeout(_hoverTimer);
-  el.classList.remove('out');
-  el.style.setProperty('--ca0', (ch.accent && ch.accent[0]) || '#888888');
-  el.style.setProperty('--ca1', (ch.accent && ch.accent[1]) || '#555555');
-  const sub = [
-    ch.en ? escapeHtml(ch.en) : '',
-    count ? `${count} 个 Mod${enabled ? ` · 已启用 ${enabled}` : ''}` : '暂未收录 Mod',
-  ].filter(Boolean).join(' · ');
-  el.innerHTML = `
-    <div class="char-hover-ava"><img src="${avatarSrc(ch)}" alt="" draggable="false"></div>
-    <div class="char-hover-name">${escapeHtml(ch.name)}</div>
-    <div class="char-hover-sub">${sub}</div>`;
-
-  // 先隐藏量尺寸，再放到卡片正上方（放不下就放下面）
-  el.style.display = 'flex';
-  el.style.visibility = 'hidden';
-  el.style.animation = 'none';
-  void el.offsetWidth;
-  el.style.animation = '';
-  const w = el.offsetWidth || 172;
-  const h = el.offsetHeight || 196;
-  const r = card.getBoundingClientRect();
-  let left = r.left + r.width / 2 - w / 2;
-  left = Math.max(10, Math.min(left, window.innerWidth - w - 10));
-  let top = r.top - h - 10;
-  if (top < 8) top = r.bottom + 12;
-  el.style.left = Math.round(left) + 'px';
-  el.style.top = Math.round(top) + 'px';
-  el.style.visibility = '';
-}
-
-function hideCharHover(instant) {
-  const el = _hoverEl;
-  if (!el || el.style.display === 'none') return;
-  clearTimeout(_hoverTimer);
-  if (instant) {
-    el.style.display = 'none';
-    el.classList.remove('out');
-    return;
-  }
-  el.classList.add('out');
-  _hoverTimer = setTimeout(() => {
-    el.style.display = 'none';
-    el.classList.remove('out');
-  }, 150);
-}
-
-// 页面滚动 / 窗口变化时把浮层收起来，别让它停在半空
-(function bindHoverDismiss() {
-  const scroller = document.querySelector('.main');
-  if (scroller) scroller.addEventListener('scroll', () => hideCharHover(true), { passive: true });
-  window.addEventListener('blur', () => hideCharHover(true));
-})();
 
 // ── 角色库（头像墙，Timbre 的 Library 卡片） ──
 
@@ -531,19 +455,12 @@ function renderCharLibrary(lib, counts, enabledCounts) {
 
   lib.innerHTML = `<div class="char-lib-hint">
       <span class="char-lib-kicker">角色库</span>
-      <span>点角色进入 TA 的 Mod 页 · 同一角色同时只启用一个 Mod，启用新的会自动关掉其它的</span>
+      <span>点角色进入 TA 的 Mod 页 · 同一皮肤只开一个 Mod，拖到不同皮肤可多开</span>
     </div>
     <div class="char-lib-grid">${cards}</div>`;
 
   lib.querySelectorAll('.char-card').forEach(card => {
-    const ch = charById(card.dataset.char);
-    const n = +card.dataset.count || 0;
-    const e = +card.dataset.enabled || 0;
     card.addEventListener('click', () => setActiveChar(card.dataset.char));
-    card.addEventListener('mouseenter', () => showCharHover(card, ch, n, e));
-    card.addEventListener('mouseleave', () => hideCharHover(false));
-    card.addEventListener('focus', () => showCharHover(card, ch, n, e));
-    card.addEventListener('blur', () => hideCharHover(false));
   });
 }
 
@@ -758,7 +675,6 @@ function bindSkinDnD(grid, page, active) {
 
   grid.querySelectorAll('.mod-card[draggable="true"]').forEach(card => {
     card.addEventListener('dragstart', (e) => {
-      hideCharHover(true);
       e.dataTransfer.effectAllowed = 'move';
       e.dataTransfer.setData(DT_TYPE, card.dataset.idx);
       e.dataTransfer.setData('text/plain', '');
@@ -863,7 +779,6 @@ function renderMods() {
   // 角色库（头像墙）
   lib.hidden = !galleryMode;
   if (galleryMode) {
-    hideCharHover(true);
     renderCharLibrary(lib, counts, enabledCounts);
   } else if (lib.innerHTML) {
     lib.innerHTML = '';
