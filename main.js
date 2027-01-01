@@ -240,6 +240,24 @@ ipcMain.handle('repo:info', async () => ({
   exists: fs.existsSync(mods.defaultRepoDir()),
 }));
 
+// 角色清单（Mod 库按角色分区用）+ 可选的真实头像文件
+// ui\assets\characters\<角色id>.png|webp|jpg|svg 存在就优先用真图
+ipcMain.handle('characters:list', async () => {
+  const characters = require('./lib/characters').list();
+  const avatars = {};
+  const dir = path.join(__dirname, 'ui', 'assets', 'characters');
+  try {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (!e.isFile()) continue;
+      const ext = path.extname(e.name).toLowerCase();
+      if (!['.png', '.webp', '.jpg', '.jpeg', '.svg'].includes(ext)) continue;
+      const id = path.basename(e.name, path.extname(e.name));
+      avatars[id] = 'assets/characters/' + encodeURIComponent(e.name);
+    }
+  } catch { /* 目录不存在：渲染层用内置字标头像 */ }
+  return { characters, avatars };
+});
+
 ipcMain.handle('repo:open', async () => {
   const d = mods.defaultRepoDir();
   fs.mkdirSync(d, { recursive: true });

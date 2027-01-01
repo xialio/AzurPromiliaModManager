@@ -20,6 +20,8 @@ const core = require('../../lib/core.js');
     description: m.description,
     api: m.api,
     compatible: m.compatible,
+    character: m.character,
+    hotkeys: (m.hotkeys || []).slice(0, 6),
   }));
 
   const out = path.join(__dirname, 'fixtures.json');

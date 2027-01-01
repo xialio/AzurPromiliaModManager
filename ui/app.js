@@ -12,6 +12,9 @@ const state = {
   deployState: null,
   mods: [],
   filter: '',
+  characters: [],      // 角色表（lib/characters.js 的 list()，含 unknown / utility 两个伪分区）
+  charAvatars: {},     // 角色 id → 真实头像相对路径（ui/assets/characters/<id>.png 等）
+  activeChar: 'all',   // 当前选中的角色筛选：'all' 或角色 id
 };
 
 // ── 工具 ─────────────────────────────────────
@@ -107,6 +110,7 @@ async function init() {
 
   // 无论有没有游戏目录，Mod 列表和设置都要能用
   await loadSettings();
+  await loadCharacters();
   await loadMods();
 
   if (state.gameDir) {
@@ -306,74 +310,172 @@ async function refreshConflictBadge() {
   } catch { /* ignore */ }
 }
 
-function renderMods() {
-  const grid = $('modGrid');
-  const q = state.filter.trim().toLowerCase();
+// ── 角色头像与分区（Mod 库按角色展示） ─────────
 
-  const filtered = q
-    ? state.mods.filter(m =>
-        (m.name || '').toLowerCase().includes(q) ||
-        (m.description || '').toLowerCase().includes(q) ||
-        (m.id || '').toLowerCase().includes(q) ||
-        (m.author || '').toLowerCase().includes(q))
-    : state.mods;
+// 两个伪分区（以及「全部」）没有角色档案，这里给兜底样式。
+// 正常运行时角色表由 api.charactersList() 提供，不依赖这里。
+const PSEUDO_CHARS = {
+  all: { id: 'all', name: '全部', accent: ['#e0b98a', '#a06a36'], glyph: '全', pseudo: true },
+  unknown: { id: 'unknown', name: '未分类', accent: ['#a7adb8', '#6b7480'], glyph: '?', pseudo: true },
+  utility: { id: 'utility', name: '通用组件', accent: ['#b3a2e8', '#6f5fc4'], glyph: '通', pseudo: true },
+};
 
-  $('modCount').textContent = q
-    ? `找到 ${filtered.length} / ${state.mods.length} 个`
-    : `共 ${state.mods.length} 个 Mod`;
+function charById(id) {
+  return state.characters.find(c => c.id === id) || PSEUDO_CHARS[id] || PSEUDO_CHARS.unknown;
+}
 
-  if (!filtered.length) {
-    grid.innerHTML = `<div class="empty-state" id="modEmpty">
-      <div class="empty-icon">${ICON.box}</div>
-      <p>${state.mods.length ? '没有匹配的 Mod' : '把 Mod 拖进来'}</p>
-      <span class="muted">${state.mods.length ? '换个关键词试试' : '文件夹、压缩包都可以，自动识别并放到正确位置'}</span>
-    </div>`;
+/** 首字渐变头像：没有真实角色图时用它，保证离线也有头像可看 */
+function svgAvatarData(ch) {
+  const a = (ch.accent && ch.accent[0]) || '#a7adb8';
+  const b = (ch.accent && ch.accent[1]) || '#6b7480';
+  const glyph = String(ch.glyph || ch.name || '?').trim().charAt(0) || '?';
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">'
+    + `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>`
+    + '<rect width="80" height="80" rx="40" fill="url(#g)"/>'
+    + '<circle cx="22" cy="18" r="30" fill="#ffffff" fill-opacity="0.16"/>'
+    + '<circle cx="64" cy="70" r="26" fill="#000000" fill-opacity="0.10"/>'
+    + `<text x="40" y="42" text-anchor="middle" dominant-baseline="central" font-family="Microsoft YaHei,PingFang SC,Noto Sans SC,sans-serif" font-size="34" font-weight="700" fill="#ffffff">${escapeHtml(glyph)}</text>`
+    + '</svg>';
+  // encodeURIComponent 不转义 ( ) '，而 url('...') 里它们会出问题，手动补上
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg).replace(/[()']/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+}
+
+/** 头像背景样式：有真实角色图（ui/assets/characters/<id>.png 等）就用真图 */
+function charAvatarStyle(ch) {
+  const real = state.charAvatars && state.charAvatars[ch.id];
+  return `background-image:url('${real || svgAvatarData(ch)}')`;
+}
+
+async function loadCharacters() {
+  try {
+    const r = await api.charactersList();
+    state.characters = r.characters || [];
+    state.charAvatars = r.avatars || {};
+  } catch {
+    state.characters = [];
+    state.charAvatars = {};
+  }
+  try {
+    const saved = localStorage.getItem('amm-char-filter');
+    if (saved) state.activeChar = saved;
+  } catch { /* ignore */ }
+}
+
+function modMatchesQuery(m, q) {
+  if (!q) return true;
+  const ch = charById(m.character || 'unknown');
+  return (m.name || '').toLowerCase().includes(q) ||
+    (m.description || '').toLowerCase().includes(q) ||
+    (m.id || '').toLowerCase().includes(q) ||
+    (m.author || '').toLowerCase().includes(q) ||
+    (ch.name || '').toLowerCase().includes(q) ||
+    (ch.en || '').toLowerCase().includes(q) ||
+    (ch.id || '').toLowerCase().includes(q);
+}
+
+function renderCharRail(counts, total) {
+  const rail = $('charRail');
+  if (!rail) return;
+  if (!total) {
+    rail.hidden = true;
+    rail.innerHTML = '';
     return;
   }
 
-  grid.innerHTML = filtered.map((m, i) => {
-    const idx = state.mods.indexOf(m);
-    const thumb = m.preview
-      ? `style="background-image:url('file:///${m.preview.replace(/\\/g, '/').replace(/'/g, "\\'")}')"`
-      : '';
-    const metaParts = [];
-    if (m.textures) metaParts.push(`<span>贴图 ${m.textures}</span>`);
-    if (m.shaders) metaParts.push(`<span>着色器 ${m.shaders}</span>`);
-    if (m.buffers) metaParts.push(`<span>缓冲 ${m.buffers}</span>`);
-    if (m.sizeBytes) metaParts.push(`<span>${fmtBytes(m.sizeBytes)}</span>`);
+  // 「全部」+ 有 Mod 的角色（按角色表顺序）+ 未分类 / 通用组件
+  const items = [{ ...PSEUDO_CHARS.all, count: total }];
+  for (const c of state.characters) {
+    if (c.pseudo) continue;
+    if (counts.has(c.id)) items.push({ ...c, count: counts.get(c.id) });
+  }
+  for (const id of ['unknown', 'utility']) {
+    if (counts.has(id)) items.push({ ...charById(id), count: counts.get(id) });
+  }
 
-    const unsupported = m.compatible === false;
-    const isLua = m.type === 'azurlua' || m.api === 'azlua1';
-    const typeLabel = isLua ? 'AzurLua' : '3DMigoto';
-    const typeTip = isLua
-      ? '功能类 Mod：需要加载器注入游戏逻辑层。启动时请选「启动并注入 + AzurLua」，否则不会生效。'
-      : '外观类 Mod：只替换模型与贴图，任何启动方式都能生效。';
+  rail.hidden = false;
+  rail.innerHTML = items.map(c => {
+    const active = state.activeChar === c.id;
+    return `<button class="char-chip${active ? ' active' : ''}" data-char="${escapeHtml(c.id)}" title="${escapeHtml(c.name)} · ${c.count} 个 Mod">
+      <span class="char-chip-ava">
+        <span class="char-ava" style="${charAvatarStyle(c)}"></span>
+        <span class="char-chip-count">${c.count}</span>
+      </span>
+      <span class="char-chip-name">${escapeHtml(c.name)}</span>
+    </button>`;
+  }).join('');
 
-    // 热键徽章：最多显示 4 个，多了折叠
-    const hk = m.hotkeys || [];
-    const hkShown = hk.slice(0, 4);
-    const hkMore = hk.length - hkShown.length;
-    const hotkeyHtml = hk.length ? `
+  rail.querySelectorAll('.char-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.activeChar = btn.dataset.char;
+      try { localStorage.setItem('amm-char-filter', state.activeChar); } catch { /* ignore */ }
+      renderMods();
+    });
+  });
+}
+
+// 角色栏横向滚动：竖向滚轮直接转成横向（滚到头再交还页面滚动）
+(function bindCharRailWheel() {
+  const rail = $('charRail');
+  if (!rail) return;
+  rail.addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+    const canScroll = rail.scrollWidth > rail.clientWidth;
+    if (!canScroll) return;
+    rail.scrollLeft += e.deltaY;
+    e.preventDefault();
+  }, { passive: false });
+})();
+
+/** 单张 Mod 卡片（结构沿用旧版，只在作者行前加了角色小标签） */
+function renderModCard(m) {
+  const idx = state.mods.indexOf(m);
+  const thumb = m.preview
+    ? `style="background-image:url('file:///${m.preview.replace(/\\/g, '/').replace(/'/g, "\\'")}')"`
+    : '';
+  const metaParts = [];
+  if (m.textures) metaParts.push(`<span>贴图 ${m.textures}</span>`);
+  if (m.shaders) metaParts.push(`<span>着色器 ${m.shaders}</span>`);
+  if (m.buffers) metaParts.push(`<span>缓冲 ${m.buffers}</span>`);
+  if (m.sizeBytes) metaParts.push(`<span>${fmtBytes(m.sizeBytes)}</span>`);
+
+  const unsupported = m.compatible === false;
+  const isLua = m.type === 'azurlua' || m.api === 'azlua1';
+  const typeLabel = isLua ? 'AzurLua' : '3DMigoto';
+  const typeTip = isLua
+    ? '功能类 Mod：需要加载器注入游戏逻辑层。启动时请选「启动并注入 + AzurLua」，否则不会生效。'
+    : '外观类 Mod：只替换模型与贴图，任何启动方式都能生效。';
+
+  // 热键徽章：最多显示 4 个，多了折叠
+  const hk = m.hotkeys || [];
+  const hkShown = hk.slice(0, 4);
+  const hkMore = hk.length - hkShown.length;
+  const hotkeyHtml = hk.length ? `
       <div class="mod-hotkeys" title="这个 Mod 注册的按键，具体作用见 Mod 说明">
         <span class="hk-label">按键</span>
         ${hkShown.map(k => `<span class="hk">${escapeHtml(k)}</span>`).join('')}
         ${hkMore > 0 ? `<span class="hk more">+${hkMore}</span>` : ''}
       </div>` : '';
 
-    const authorHtml = m.author
-      ? `<span class="mod-author" title="作者">${escapeHtml(m.author)}</span>`
-      : '';
+  const authorHtml = m.author
+    ? `<span class="mod-author" title="作者">${escapeHtml(m.author)}</span>`
+    : '';
 
-    // 冲突标记
-    let conflictHtml = '';
-    if (m.conflictLevel) {
-      const isErr = m.conflictLevel === 'error';
-      const tip = (m.conflicts || []).map(c => c.title).join('；');
-      conflictHtml = `<span class="mod-conflict ${isErr ? 'err' : 'warn'}"
+  // 角色小标签：在「全部」视图里显示（已按角色筛选时是废话，不显示）
+  const ch = charById(m.character || 'unknown');
+  const charHtml = state.activeChar === 'all'
+    ? `<span class="mod-char" title="所属角色"><span class="char-ava xs" style="${charAvatarStyle(ch)}"></span>${escapeHtml(ch.name)}</span>`
+    : '';
+
+  // 冲突标记
+  let conflictHtml = '';
+  if (m.conflictLevel) {
+    const isErr = m.conflictLevel === 'error';
+    const tip = (m.conflicts || []).map(c => c.title).join('；');
+    conflictHtml = `<span class="mod-conflict ${isErr ? 'err' : 'warn'}"
         title="${escapeHtml(tip)}">${isErr ? '冲突' : '警告'}</span>`;
-    }
+  }
 
-    return `<div class="mod-card ${m.enabled && !unsupported ? '' : 'disabled'}" data-idx="${idx}">
+  return `<div class="mod-card ${m.enabled && !unsupported ? '' : 'disabled'}" data-idx="${idx}">
       <div class="mod-thumb" ${thumb}>
         <span class="mod-type ${isLua ? 'lua' : ''}" title="${escapeHtml(typeTip)}">${typeLabel}</span>
         ${unsupported ? '<span class="mod-unsupported">不兼容</span>' : ''}
@@ -385,7 +487,7 @@ function renderMods() {
           <div class="mod-name" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</div>
           ${m.version ? `<div class="mod-ver">v${escapeHtml(m.version)}</div>` : ''}
         </div>
-        <div class="mod-sub">${authorHtml}</div>
+        <div class="mod-sub">${charHtml}${authorHtml}</div>
         <div class="mod-desc">${escapeHtml(unsupported ? (m.incompatibleReason || '当前部署方式无法加载') : (m.description || '无描述'))}</div>
         ${hotkeyHtml}
         <div class="mod-meta">${metaParts.join('')}</div>
@@ -401,9 +503,74 @@ function renderMods() {
         </div>
       </div>
     </div>`;
+}
+
+function renderMods() {
+  const grid = $('modGrid');
+  const q = state.filter.trim().toLowerCase();
+  const total = state.mods.length;
+
+  // 角色计数基于全部 Mod（不随搜索变化），头像栏上的数字才稳定
+  const counts = new Map();
+  for (const m of state.mods) {
+    const id = m.character || 'unknown';
+    counts.set(id, (counts.get(id) || 0) + 1);
+  }
+  // 选中的角色一个 Mod 都没了 → 回到「全部」
+  if (state.activeChar !== 'all' && !counts.has(state.activeChar)) state.activeChar = 'all';
+
+  renderCharRail(counts, total);
+
+  const filtered = state.mods.filter(m => {
+    if (state.activeChar !== 'all' && (m.character || 'unknown') !== state.activeChar) return false;
+    return modMatchesQuery(m, q);
+  });
+
+  const activeName = state.activeChar === 'all' ? '' : charById(state.activeChar).name;
+  $('modCount').textContent = q
+    ? `找到 ${filtered.length} / ${total} 个${activeName ? `（${activeName}）` : ''}`
+    : activeName
+      ? `${activeName} · ${filtered.length} 个 Mod（共 ${total} 个）`
+      : `共 ${total} 个 Mod · ${counts.size} 个角色分区`;
+
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="empty-state" id="modEmpty">
+      <div class="empty-icon">${ICON.box}</div>
+      <p>${total ? (state.activeChar !== 'all' ? `${escapeHtml(activeName)} 还没有 Mod` : '没有匹配的 Mod') : '把 Mod 拖进来'}</p>
+      <span class="muted">${total ? (q ? '换个关键词试试' : '点上方「全部」看其它角色') : '文件夹、压缩包都可以，自动识别并放到正确位置'}</span>
+    </div>`;
+    return;
+  }
+
+  // 按角色分区，顺序与角色表一致；未分类 / 通用组件垫底
+  const order = state.characters.filter(c => !c.pseudo).map(c => c.id);
+  const rank = (id) => {
+    const i = order.indexOf(id);
+    if (i !== -1) return i;
+    return id === 'unknown' ? 9000 : 9001;
+  };
+  const groups = [];
+  const byId = new Map();
+  for (const m of filtered) {
+    const id = m.character || 'unknown';
+    if (!byId.has(id)) { byId.set(id, []); groups.push({ id, mods: byId.get(id) }); }
+    byId.get(id).push(m);
+  }
+  groups.sort((a, b) => rank(a.id) - rank(b.id));
+
+  grid.innerHTML = groups.map(g => {
+    const ch = charById(g.id);
+    return `<section class="mod-group" data-char="${escapeHtml(g.id)}">
+      <header class="mod-group-head">
+        <span class="char-ava sm" style="${charAvatarStyle(ch)}"></span>
+        <h2 class="mod-group-name">${escapeHtml(ch.name)}</h2>
+        <span class="mod-group-count">${g.mods.length} 个 Mod</span>
+      </header>
+      <div class="mod-grid">${g.mods.map(renderModCard).join('')}</div>
+    </section>`;
   }).join('');
 
-  // 绑定事件
+  // 绑定事件（与旧版一致；卡片现在嵌在角色分区里）
   grid.querySelectorAll('[data-toggle]').forEach(cb => {
     cb.addEventListener('change', async (e) => {
       const mod = state.mods[+cb.dataset.toggle];
@@ -490,6 +657,8 @@ function renderDetail(d) {
   const add = (k, v) => { if (v !== undefined && v !== null && v !== '') rows.push([k, v]); };
 
   add('名称', escapeHtml(m.name));
+  const dch = charById(m.character || 'unknown');
+  add('角色', `<span class="d-char"><span class="char-ava xs" style="${charAvatarStyle(dch)}"></span>${escapeHtml(dch.name)}</span>`);
   add('标识', `<code>${escapeHtml(m.id)}</code>`);
   add('类型', m.type === 'azurlua' ? 'AzurLua（需注入运行时）' : '3DMigoto（渲染层）');
   add('版本', m.version ? 'v' + escapeHtml(m.version) : '');

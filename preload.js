@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('api', {
   repoDeploy: () => ipcRenderer.invoke('repo:deploy'),
 
   // Mod 列表 / 详情
+  charactersList: () => ipcRenderer.invoke('characters:list'),
   scanMods: () => ipcRenderer.invoke('mods:scan'),
   modDetail: (a) => ipcRenderer.invoke('mods:detail', a),
       isElevated: () => ipcRenderer.invoke('app:isElevated'),

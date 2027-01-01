@@ -17,6 +17,7 @@
 - **开关切换** —— 游戏运行中也能启用/禁用，自动热重载
 - **设置面板** —— 读取 Mod 自带的 `config.ui.json` 生成界面
 - **冲突检测** —— 分三档：确定冲突 / 可能干扰 / 只是提示
+- **按角色分区** —— Mod 库按《蓝色星原》角色归类，顶部角色头像栏一键筛选；头像放 `ui/assets/characters/<id>.png` 即可覆盖，没放则自动生成首字渐变头像（角色表在 `lib/characters.js`，`mod.ini` 里写 `character = 阿比` 可显式指定）
 - **双主题** —— 暖色（默认）和赛博
 
 ---
@@ -42,12 +43,12 @@
 
 ## 下载
 
-到 **[Releases](../../releases/latest)** 页面下载最新的 `AzurModManager-0.1.3.zip`，解压即用，**绿色版，不用安装**。
+到 **[Releases](../../releases/latest)** 页面下载最新的 `AzurModManager-0.1.4.zip`，解压即用，**绿色版，不用安装**。
 
 解压后得到：
 
 ```
-AzurModManager-0.1.3\
+AzurModManager-0.1.4\
 ├── AzurModManager.exe      ← 双击这个
 ├── resources\              程序本体和引擎
 ├── 3DMigoto-LICENSE\       第三方组件许可证
@@ -427,6 +428,19 @@ node scripts\verify-core.js
 ---
 
 ## 更新记录
+
+### 0.1.4
+
+Mod 库改为**按角色分区**展示，顶部新增角色头像栏，点角色只显示 TA 的 Mod。
+
+- 新增 `lib/characters.js`：20 个角色的名字 / 英文名 / 别名 / 主题色表 + 加权别名分类器。
+  Mod 目录名、`mod.ini` 注释、作者与描述里出现角色名（中英文皆可）即可自动归组，
+  `mod.ini` 里写 `character = 阿比` 可显式指定；认不出的归「未分类」，`_` 开头或 apmittl 归「通用组件」。
+- 角色头像：把图片放到 `ui/assets/characters/<id>.png`（png/webp/jpg/svg）即自动启用，
+  没放则用该角色主题色的首字渐变头像兜底，离线可用。
+- 卡片在「全部」视图显示角色药丸，单角色视图隐藏；搜索同时匹配角色名、英文名与 id。
+- 详情抽屉新增「角色」一行（带头像）。
+- `scripts/uismoke` 冒烟夹具补上 `character` / `charactersList`，`modDetail` 返回完整结构。
 
 ### 0.1.3
 
