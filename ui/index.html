@@ -57,11 +57,11 @@
     </div>
 
     <nav class="nav">
-      <button class="nav-item active" data-view="mods">
+      <button class="nav-item active" data-view="mods" title="Mod 库">
         <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.7"/><rect x="14" y="3" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.7"/><rect x="3" y="14" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.7"/><rect x="14" y="14" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.7"/></svg>
         <span>Mod 库</span>
       </button>
-      <button class="nav-item" data-view="deploy">
+      <button class="nav-item" data-view="deploy" title="部署">
         <svg viewBox="0 0 24 24" fill="none"><path d="M12 3v12m0 0l-4-4m4 4l4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
         <span>部署</span>
       </button>
@@ -70,15 +70,15 @@
         <span>冲突</span>
         <span class="nav-badge" id="conflictBadge">0</span>
       </button>
-      <button class="nav-item" data-view="diag">
+      <button class="nav-item" data-view="diag" title="诊断">
         <svg viewBox="0 0 24 24" fill="none"><path d="M3 12h4l2-6 4 12 2-6h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span>诊断</span>
       </button>
-      <button class="nav-item" data-view="settings">
+      <button class="nav-item" data-view="settings" title="设置">
         <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 01-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 01-4 0v-.1A1.7 1.7 0 008.9 19a1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 01-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 010-4h.1A1.7 1.7 0 005 8.9a1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 012.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.5V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 012.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.5 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
         <span>设置</span>
       </button>
-      <button class="nav-item" data-view="about">
+      <button class="nav-item" data-view="about" title="关于">
         <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M12 11v5M12 7.5v.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
         <span>关于</span>
       </button>
@@ -89,7 +89,12 @@
         <span class="dot"></span>
         <span id="statusText">检查中…</span>
       </div>
+      <button class="side-collapse" id="sideCollapse" title="折叠 / 展开侧栏">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M14 6l-6 6 6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>收起侧栏</span>
+      </button>
     </div>
+    <div class="side-resizer" id="sideResizer" title="拖动调整侧栏宽度 · 双击折叠 / 展开"></div>
   </aside>
 
   <!-- ═══════════ 主区域 ═══════════ -->
@@ -155,8 +160,10 @@
         </div>
       </div>
 
-      <!-- 角色头像栏：点角色只看 TA 的 Mod -->
-      <div class="char-rail" id="charRail" hidden></div>
+      <!-- 角色库（Timbre 风格头像墙）：点角色进入 TA 的 Mod 页 -->
+      <div class="char-lib" id="charLib" hidden></div>
+      <!-- 角色页头：返回 + 大头像 + 该角色的 Mod 统计 -->
+      <div class="char-page" id="charPage" hidden></div>
 
       <div class="tip-bar" id="tipBar">
         <span class="tip-icon">

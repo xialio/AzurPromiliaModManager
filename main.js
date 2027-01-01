@@ -337,6 +337,23 @@ ipcMain.handle('mods:detail', async (_e, { mod }) => {
 });
 
 ipcMain.handle('mods:toggle', async (_e, { mod, enabled }) => {
+  // 同一角色同时只启用一个 Mod：启用某个 Mod 时，先把同角色（真实角色，不含
+  // 未分类 / 通用组件）里其它已启用的 Mod 关掉。点开一个，另一个自动关。
+  const disabled = [];
+  if (enabled && mod && mod.character && !['unknown', 'utility'].includes(mod.character)) {
+    try {
+      const all = await core.scanMods();
+      const self = path.resolve(mod.path || '');
+      for (const m of all) {
+        if (!m.enabled) continue;
+        if (m.character !== mod.character) continue;
+        if (path.resolve(m.path || '') === self) continue;
+        await core.setModEnabled(null, m, false);
+        disabled.push({ id: m.id, name: m.name });
+      }
+    } catch { /* 关同角色旧 Mod 失败不拦着新 Mod 启用 */ }
+  }
+
   await core.setModEnabled(null, mod, enabled);
 
   // 游戏运行中：3DMigoto / AzurLua 在启动时就把配置读进内存了，
@@ -350,7 +367,7 @@ ipcMain.handle('mods:toggle', async (_e, { mod, enabled }) => {
     }
   } catch { /* 重载失败不影响开关本身 */ }
 
-  return { ok: true, reloaded };
+  return { ok: true, reloaded, disabled };
 });
 
 ipcMain.handle('mods:remove', async (_e, { mod }) => {
